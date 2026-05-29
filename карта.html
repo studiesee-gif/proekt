@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Территория Памяти — Интерактивная карта Великой Отечественной войны</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/photoswipe/5.3.7/photoswipe.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/photoswipe/5.3.7/umd/photoswipe.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/photoswipe/5.3.7/umd/photoswipe-lightbox.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', 'Roboto', 'Georgia', serif; background: #3a3c2f; transition: all 0.3s ease; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .header {
+            background: linear-gradient(135deg, #4a5b2a 0%, #2c3a1f 100%);
+            color: #fdf8ed;
+            padding: 10px 20px;
+            border-bottom: 3px solid #cbbf8a;
+            z-index: 1002;
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .header-title { flex: 1; }
+        .header-title h1 { font-size: 20px; letter-spacing: 1px; font-family: 'Georgia', serif; }
+        .header-title p { font-size: 11px; opacity: 0.85; margin-top: 4px; }
+        .header-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+        .header-btn {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fdf8ed;
+            border: 1px solid #cbbf8a;
+            border-radius: 40px;
+            padding: 6px 16px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .header-btn:hover { background: #cbbf8a; color: #2c3a1f; transform: scale(1.02); }
+        body.large-font .header-title h1 { font-size: 26px; }
+        body.large-font .header-title p { font-size: 14px; }
+        body.large-font .header-btn { font-size: 16px; padding: 8px 20px; }
+        body.high-contrast .header { background: #000; border-bottom-color: #ff0; color: #ff0; }
+        body.high-contrast .header-btn { background: #333; border-color: #ff0; color: #ff0; }
+        body.high-contrast .header-btn:hover { background: #ff0; color: #000; }
+        .search-filter-panel {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            width: 320px;
+            background: rgba(44, 58, 31, 0.92);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            border-right: 4px solid #cbbf8a;
+            z-index: 1000;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+        .search-filter-header { background: #4a5b2a; color: #fdf8ed; padding: 10px 16px; font-weight: bold; font-size: 14px; text-align: center; }
+        .search-filter-content { padding: 12px; }
+        .search-filter-content input, .search-filter-content select {
+            width: 100%;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            border-radius: 30px;
+            border: 1px solid #6b7b3a;
+            background: #fdf8ed;
+            color: #2c3a1f;
+            font-size: 13px;
+        }
+        .filter-buttons { display: flex; gap: 10px; margin-top: 10px; }
+        .filter-buttons button { flex: 1; background: #6b7b3a; color: #fdf8ed; border: none; padding: 8px; border-radius: 30px; cursor: pointer; font-size: 12px; transition: 0.2s; }
+        .filter-buttons button:hover { background: #cbbf8a; color: #2c3a1f; }
+        .filter-results { margin-top: 10px; font-size: 12px; color: #f3e8cf; text-align: center; padding: 5px; border-top: 1px solid #6b7b3a; }
+        body.large-font .search-filter-panel { width: 360px; }
+        body.large-font .quiz-question-text { font-size: 16px; }
+        body.large-font .quiz-option label { font-size: 15px; }
+        body.high-contrast .search-filter-panel { background: #000; border-right-color: #ff0; }
+        body.high-contrast .search-filter-header { background: #333; color: #ff0; }
+        body.high-contrast .search-filter-content input, body.high-contrast .search-filter-content select { background: #333; color: #ff0; border-color: #ff0; }
+        body.high-contrast .filter-buttons button { background: #333; color: #ff0; border-color: #ff0; }
+        body.high-contrast .filter-buttons button:hover { background: #ff0; color: #000; }
+        body.high-contrast .filter-results { color: #ff0; }
+        body.high-contrast #map { background: #000; filter: grayscale(100%) contrast(200%); }
+        body.high-contrast .custom-popup .leaflet-popup-content-wrapper { background: #000; color: #ff0; border-left: 6px solid #ff0; }
+        body.high-contrast .battle-title { color: #ff0; border-bottom-color: #ff0; }
+        body.high-contrast .info-text { color: #fff; }
+        body.high-contrast .badge { background: #333; color: #ff0; border-color: #ff0; }
+        body.high-contrast .links a { background: #333; color: #ff0; border-color: #ff0; }
+        body.high-contrast .links a:hover { background: #ff0; color: #000; }
+        body.high-contrast .timeline-container { background: #000; border-left-color: #ff0; }
+        body.high-contrast .timeline-header { background: #333; color: #ff0; }
+        body.high-contrast .timeline-item { color: #fff; border-bottom-color: #ff0; }
+        body.high-contrast .quiz-container { background: #000; border-right-color: #ff0; }
+        body.high-contrast .quiz-header { background: #333; color: #ff0; border-bottom-color: #ff0; }
+        body.high-contrast .quiz-content { color: #fff; }
+        body.high-contrast .quiz-toggle-btn { background: #ff0; color: #000; }
+        body.high-contrast .quiz-submit { background: #ff0; color: #000; }
+        body.high-contrast .kuban-rear-panel { background: #000; border-left-color: #ff0; }
+        body.high-contrast .kuban-rear-header { background: #333; color: #ff0; }
+        body.high-contrast .kuban-rear-content { color: #fff; }
+        body.high-contrast .kuban-rear-section-title { color: #ff0; border-bottom-color: #ff0; }
+        body.high-contrast .method-panel, body.high-contrast .lesson-panel { background: #000; border-left-color: #ff0; }
+        body.high-contrast .method-header, body.high-contrast .lesson-header { background: #333; color: #ff0; }
+        body.high-contrast .method-content, body.high-contrast .lesson-content { color: #fff; }
+        body.high-contrast .method-section-title, body.high-contrast .lesson-step { color: #ff0; border-bottom-color: #ff0; }
+        #map { flex: 1; width: 100%; background: #d9c8a9; transition: all 0.3s ease; }
+        .speech-enabled [data-speak] { cursor: pointer; transition: background 0.1s ease; }
+        .speech-enabled [data-speak]:hover { background: rgba(107, 123, 58, 0.3); border-radius: 4px; }
+        .bottom-left-buttons {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1001;
+        }
+        .family-btn {
+            background: #4a5b2a;
+            color: #fdf8ed;
+            border: none;
+            border-radius: 50px;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            white-space: nowrap;
+        }
+        .family-btn:hover { background: #6b7b3a; transform: scale(1.02); }
+        .method-panel, .lesson-panel, .accessibility-panel {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            width: 380px;
+            max-height: 70vh;
+            background: rgba(44, 58, 31, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            border-right: 4px solid #cbbf8a;
+            z-index: 1000;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .method-panel.active, .lesson-panel.active, .accessibility-panel.active { display: flex; }
+        .method-header, .lesson-header, .accessibility-panel-header {
+            background: #4a5b2a;
+            color: #fdf8ed;
+            padding: 12px 16px;
+            font-weight: bold;
+            font-size: 16px;
+            text-align: center;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .method-header span:first-child, .lesson-header span:first-child, .accessibility-panel-header span:first-child { flex: 1; }
+        .method-close, .lesson-close, .accessibility-close {
+            background: none;
+            border: none;
+            color: #fdf8ed;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0 8px;
+            transition: 0.2s;
+        }
+        .method-close:hover, .lesson-close:hover, .accessibility-close:hover { transform: scale(1.1); }
+        .method-content, .lesson-content, .accessibility-panel-content {
+            padding: 16px;
+            color: #f3e8cf;
+            overflow-y: auto;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .method-section-title { font-weight: bold; font-size: 16px; color: #ffd966; margin: 12px 0 8px 0; border-bottom: 1px solid #6b7b3a; padding-bottom: 4px; }
+        .method-section-title:first-of-type { margin-top: 0; }
+        .method-text { margin-bottom: 10px; text-align: justify; }
+        .method-list { margin-left: 20px; margin-bottom: 10px; }
+        .method-list li { margin-bottom: 5px; }
+        .lesson-step { font-weight: bold; font-size: 15px; color: #ffd966; margin: 12px 0 6px 0; border-bottom: 1px solid #6b7b3a; padding-bottom: 3px; }
+        .lesson-step:first-of-type { margin-top: 0; }
+        .lesson-text { margin-bottom: 10px; text-align: justify; }
+        .accessibility-item { margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        .accessibility-item label { color: #f3e8cf; font-weight: bold; font-size: 14px; flex: 1; }
+        .accessibility-toggle { background: #6b7b3a; color: #fdf8ed; border: none; padding: 6px 12px; border-radius: 30px; cursor: pointer; font-size: 12px; transition: 0.2s; }
+        .accessibility-toggle.active { background: #ffd966; color: #2c3a1f; }
+        .voice-select { width: 100%; padding: 8px 12px; border-radius: 30px; background: #6b7b3a; color: #fdf8ed; border: none; font-size: 13px; cursor: pointer; margin-top: 5px; }
+        .kuban-rear-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #4a5b2a;
+            color: #fdf8ed;
+            border: none;
+            border-radius: 50px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1001;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .kuban-rear-btn:hover { background: #6b7b3a; transform: scale(1.02); }
+        .kuban-rear-panel {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            width: 380px;
+            max-height: 65vh;
+            background: rgba(44, 58, 31, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            border-left: 4px solid #cbbf8a;
+            z-index: 1000;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .kuban-rear-panel.active { display: flex; }
+        .kuban-rear-header {
+            background: #4a5b2a;
+            color: #fdf8ed;
+            padding: 12px 16px;
+            font-weight: bold;
+            font-size: 16px;
+            text-align: center;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+        .kuban-rear-header span:first-child { flex: 1; }
+        .kuban-rear-close { background: none; border: none; color: #fdf8ed; font-size: 20px; cursor: pointer; padding: 0 8px; transition: 0.2s; }
+        .kuban-rear-close:hover { transform: scale(1.1); }
+        .kuban-rear-content { padding: 16px; color: #f3e8cf; overflow-y: auto; font-size: 13px; line-height: 1.5; }
+        .kuban-rear-section-title { font-weight: bold; font-size: 15px; color: #ffd966; margin: 12px 0 8px 0; border-bottom: 1px solid #6b7b3a; padding-bottom: 4px; }
+        .kuban-rear-section-title:first-of-type { margin-top: 0; }
+        .kuban-rear-text { margin-bottom: 10px; text-align: justify; }
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #fdf8ed;
+            color: #2c3a1f;
+            border-radius: 12px;
+            border-left: 6px solid #6b7b3a;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            font-size: 14px;
+            max-width: 380px;
+        }
+        .custom-popup .leaflet-popup-tip { background: #fdf8ed; }
+        .battle-title { font-size: 18px; font-weight: bold; color: #4a5b2a; margin-bottom: 8px; border-bottom: 2px solid #cbbf8a; font-family: 'Georgia', serif; }
+        .links { margin: 14px 0 8px 0; display: flex; gap: 12px; flex-wrap: wrap; }
+        .links a {
+            text-decoration: none;
+            background: #dccf9b;
+            padding: 5px 12px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #2c3a1f;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid #9aaa6b;
+            cursor: pointer;
+        }
+        .links a:hover { background: #6b7b3a; color: #fef5e3; border-color: #4a5b2a; transform: scale(1.02); }
+        .info-text { margin: 8px 0; line-height: 1.45; color: #2f3e22; }
+        .badge { font-size: 11px; background: #e8dfc3; display: inline-block; padding: 4px 10px; border-radius: 20px; margin-top: 8px; color: #4a5b2a; border: 1px solid #bcae74; }
+        .timeline-container {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            width: 320px;
+            max-height: calc(100vh - 100px);
+            background: rgba(44, 58, 31, 0.92);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            border-left: 4px solid #cbbf8a;
+            z-index: 1000;
+            overflow-y: auto;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+        }
+        .timeline-header { background: #4a5b2a; color: #fdf8ed; padding: 12px 16px; font-weight: bold; font-size: 16px; text-align: center; position: sticky; top: 0; z-index: 2; }
+        .timeline-item { padding: 10px 16px; border-bottom: 1px solid #6b7b3a; cursor: pointer; transition: 0.2s; color: #f3e8cf; }
+        .timeline-item:hover { background: #6b7b3a; transform: translateX(-3px); }
+        .timeline-item .timeline-date { font-weight: bold; color: #ffd966; font-size: 12px; }
+        .timeline-item .timeline-name { font-size: 14px; font-weight: 500; margin-top: 4px; }
+        .quiz-container {
+            position: absolute;
+            top: 80px;
+            left: 360px;
+            width: 340px;
+            background: rgba(44, 58, 31, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            border-right: 4px solid #cbbf8a;
+            z-index: 1000;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100vh - 100px);
+        }
+        .quiz-container.collapsed { width: auto; min-width: 160px; max-height: none; }
+        .quiz-container.collapsed .quiz-content { display: none; }
+        .quiz-header {
+            background: linear-gradient(135deg, #4a5b2a 0%, #3a4a1f 100%);
+            color: #fdf8ed;
+            padding: 12px 16px;
+            font-weight: bold;
+            font-size: 16px;
+            text-align: center;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #ffd966;
+            flex-shrink: 0;
+        }
+        .quiz-header span:first-child { flex: 1; }
+        .quiz-toggle-btn {
+            background: #ffd966;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 20px;
+            font-weight: bold;
+            color: #2c3a1f;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .quiz-toggle-btn:hover { background: #fff0b5; transform: scale(1.05); box-shadow: 0 3px 8px rgba(0,0,0,0.3); }
+        .quiz-toggle-btn:active { transform: scale(0.95); }
+        .quiz-content { padding: 16px; color: #f3e8cf; overflow-y: auto; flex: 1; }
+        .quiz-question { margin-bottom: 20px; border-bottom: 1px solid #6b7b3a; padding-bottom: 12px; }
+        .quiz-question-text { font-weight: bold; font-size: 14px; margin-bottom: 10px; }
+        .quiz-option { display: flex; align-items: center; margin-bottom: 8px; cursor: pointer; padding: 6px 8px; border-radius: 8px; transition: 0.2s; }
+        .quiz-option:hover { background: #6b7b3a; }
+        .quiz-option input { margin-right: 10px; cursor: pointer; accent-color: #ffd966; }
+        .quiz-option label { cursor: pointer; font-size: 13px; flex: 1; }
+        .quiz-submit { background: #ffd966; color: #2c3a1f; border: none; padding: 10px 16px; border-radius: 30px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px; font-size: 14px; transition: 0.2s; }
+        .quiz-submit:hover { background: #fff0b5; transform: scale(1.01); }
+        .quiz-result { margin-top: 15px; padding: 10px; background: #2c3a1f; border-radius: 12px; text-align: center; font-size: 13px; display: none; }
+        .quiz-result.show { display: block; }
+        .quiz-restart { background: #6b7b3a; color: #fdf8ed; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 11px; margin-top: 8px; width: 100%; }
+        .video-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; justify-content: center; align-items: center; }
+        .video-modal.active { display: flex; }
+        .video-modal-content { position: relative; width: 80%; max-width: 800px; background: #000; border-radius: 12px; overflow: hidden; }
+        .video-modal-close { position: absolute; top: -40px; right: 0; color: white; font-size: 30px; cursor: pointer; background: none; border: none; z-index: 2001; }
+        .video-modal-iframe { width: 100%; height: 450px; border: none; }
+        .leaflet-control-zoom a { background-color: #efebd0 !important; color: #4a5b2a !important; border-color: #bcae74 !important; }
+        .leaflet-control-zoom a:hover { background-color: #cbbf8a !important; }
+        .leaflet-control-attribution { background: rgba(253, 248, 237, 0.8) !important; color: #4a5b2a !important; font-size: 9px; }
+        .custom-div-icon {
+            background: rgba(107, 123, 58, 0.85);
+            border-radius: 50%;
+            border: 2px solid #f3e8cf;
+            text-align: center;
+            line-height: 28px;
+            font-size: 16px;
+            width: 32px !important;
+            height: 32px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .location-marker {
+            background: #c0392b;
+            border-radius: 50%;
+            border: 2px solid #ffd966;
+            text-align: center;
+            font-size: 20px;
+            width: 36px !important;
+            height: 36px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+        }
+        @media (max-width: 800px) {
+            .header { flex-direction: column; text-align: center; }
+            .header-title h1 { font-size: 18px; }
+            .header-title p { font-size: 10px; }
+            .timeline-container { width: 260px; max-height: 55vh; top: 110px; right: 10px; }
+            .quiz-container { width: 280px; top: 110px; left: 10px; max-height: 55vh; }
+            .quiz-container.collapsed { width: auto; min-width: 120px; }
+            .search-filter-panel { width: 280px; top: 110px; left: 10px; }
+            .quiz-container { left: 310px; }
+            .kuban-rear-panel { width: 300px; max-height: 50vh; bottom: 70px; right: 10px; }
+            .kuban-rear-btn { bottom: 10px; right: 10px; padding: 8px 16px; font-size: 12px; }
+            .links a { padding: 3px 8px; font-size: 10px; }
+            .video-modal-content { width: 95%; }
+            .video-modal-iframe { height: 300px; }
+            .method-panel, .lesson-panel, .accessibility-panel { width: 300px; max-height: 60vh; left: 10px; bottom: 70px; }
+            .bottom-left-buttons { bottom: 10px; left: 10px; }
+            .family-btn { padding: 6px 12px; font-size: 12px; }
+        }
+        @media (max-width: 650px) {
+            .quiz-container { left: 300px; width: 250px; }
+            .quiz-container.collapsed { left: auto; right: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-title">
+            <h1>🏛️ Территория Памяти. Интерактивная карта Великой Отечественной войны 🏛️</h1>
+            <p>34 битвы • Таймлайн • Тест • Поиск и фильтры • Специальные возможности</p>
+        </div>
+        <div class="header-buttons">
+            <button class="header-btn" id="accessibilityBtn">♿ Специальные возможности</button>
+            <button class="header-btn" id="methodBtn">📚 Методические рекомендации</button>
+            <button class="header-btn" id="lessonBtn">🎓 Сценарий урока</button>
+        </div>
+    </div>
+    
+    <div id="map"></div>
+
+    <div class="search-filter-panel">
+        <div class="search-filter-header">🔍 ПОИСК И ФИЛЬТРЫ</div>
+        <div class="search-filter-content">
+            <input type="text" id="searchInput" placeholder="🔎 Поиск по названию битвы...">
+            <select id="yearFilter">
+                <option value="all">📅 Все годы</option>
+                <option value="1941">1941</option>
+                <option value="1942">1942</option>
+                <option value="1943">1943</option>
+                <option value="1944">1944</option>
+                <option value="1945">1945</option>
+            </select>
+            <select id="regionFilter">
+                <option value="all">🌍 Все регионы</option>
+                <option value="kuban">🌾 Краснодарский край (Кубань)</option>
+                <option value="russia">🇷🇺 Россия</option>
+                <option value="ukraine">🇺🇦 Украина</option>
+                <option value="belarus">🇧🇾 Беларусь</option>
+                <option value="baltic">🇱🇻🇱🇹🇪🇪 Прибалтика</option>
+                <option value="crimea">🏔️ Крым</option>
+                <option value="moldova">🇲🇩 Молдова</option>
+                <option value="other">🌐 Другие битвы</option>
+            </select>
+            <div class="filter-buttons">
+                <button id="applyFiltersBtn">Применить фильтры</button>
+                <button id="resetFiltersBtn">Сбросить</button>
+            </div>
+            <div class="filter-results" id="filterResults">Показано: 34 из 34 событий</div>
+        </div>
+    </div>
+
+    <div class="timeline-container" id="timeline">
+        <div class="timeline-header">📅 ХРОНОЛОГИЯ БИТВ (1941–1945)</div>
+        <div id="timeline-items"></div>
+    </div>
+
+    <div class="quiz-container" id="quiz-container">
+        <div class="quiz-header">
+            <span>📝 ПРОВЕРЬ СЕБЯ</span>
+            <button class="quiz-toggle-btn" id="quizToggleBtn" title="Свернуть/развернуть">−</button>
+        </div>
+        <div class="quiz-content" id="quiz-content">
+            <div id="quiz-questions"></div>
+            <button class="quiz-submit" id="quiz-submit">Проверить ответы</button>
+            <div class="quiz-result" id="quiz-result"></div>
+            <button class="quiz-restart" id="quiz-restart" style="display: none;">Пройти тест заново</button>
+        </div>
+    </div>
+
+    <div class="bottom-left-buttons">
+        <button class="family-btn" id="familyHistoryBtn">📖 Добавить историю своей семьи</button>
+    </div>
+
+    <div class="accessibility-panel" id="accessibilityPanel">
+        <div class="accessibility-panel-header">
+            <span>🔧 Настройки доступности</span>
+            <button class="accessibility-close" id="accessibilityClose">×</button>
+        </div>
+        <div class="accessibility-panel-content">
+            <div class="accessibility-item">
+                <label>🔊 Озвучивание текста (нажми на любой текст)</label>
+                <button class="accessibility-toggle" id="toggleSpeech">Включить</button>
+            </div>
+            <div class="accessibility-item">
+                <label>🎙️ Выбор голоса озвучки</label>
+                <select id="voiceSelect" class="voice-select" disabled>
+                    <option value="">Сначала включите озвучивание</option>
+                </select>
+            </div>
+            <div class="accessibility-item">
+                <label>⚫ Режим высокого контраста</label>
+                <button class="accessibility-toggle" id="toggleContrast">Включить</button>
+            </div>
+            <div class="accessibility-item">
+                <label>🔍 Крупный шрифт</label>
+                <button class="accessibility-toggle" id="toggleLargeFont">Включить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="method-panel" id="methodPanel">
+        <div class="method-header">
+            <span>📚 Методические рекомендации</span>
+            <button class="method-close" id="methodClose">×</button>
+        </div>
+        <div class="method-content">
+            <div class="method-section-title">🎯 Целевая аудитория</div>
+            <div class="method-text">Учащиеся 9–11 классов, студенты, педагоги истории, а также все интересующиеся историей Великой Отечественной войны.</div>
+            <div class="method-section-title">⏱️ Рекомендуемое время использования</div>
+            <div class="method-text">• Ознакомительное занятие: 20–30 минут<br>• Углублённое изучение: 45–60 минут<br>• Проектная деятельность: несколько занятий</div>
+            <div class="method-section-title">📖 Варианты использования на уроке</div>
+            <ul class="method-list">
+                <li><strong>Фронтальная работа:</strong> учитель демонстрирует карту на интерактивной доске, учащиеся следят и отвечают на вопросы.</li>
+                <li><strong>Групповая работа:</strong> класс делится на группы, каждая исследует определённый регион или период.</li>
+                <li><strong>Индивидуальная работа:</strong> учащиеся самостоятельно изучают битвы, проходят тест.</li>
+                <li><strong>Домашнее задание:</strong> выбрать одну битву и подготовить сообщение с использованием материалов карты.</li>
+            </ul>
+            <div class="method-section-title">🔗 Межпредметные связи</div>
+            <div class="method-text">• <strong>История:</strong> хронология событий, карта боевых действий<br>• <strong>География:</strong> анализ местоположения битв, региональные особенности<br>• <strong>Литература:</strong> стихи и проза о войне (Твардовский, Симонов)<br>• <strong>Обществознание:</strong> патриотизм, роль тыла, партизанское движение</div>
+            <div class="method-section-title">💡 Советы по использованию</div>
+            <div class="method-text">1. Начните с демонстрации общей карты и таймлайна.<br>2. Попросите учащихся найти определённые битвы через поиск.<br>3. Используйте фильтр по региону для изучения локальной истории.<br>4. Закрепите материал тестом.<br>5. Включите специальные возможности для учащихся с ОВЗ.</div>
+        </div>
+    </div>
+
+    <div class="lesson-panel" id="lessonPanel">
+        <div class="lesson-header">
+            <span>🎓 Сценарий урока (45 минут)</span>
+            <button class="lesson-close" id="lessonClose">×</button>
+        </div>
+        <div class="lesson-content">
+            <div class="lesson-step">📌 Этап 1. Организационный момент (2 мин)</div>
+            <div class="lesson-text">Приветствие, проверка готовности к уроку. Объявление темы: «Великая Отечественная война на карте: основные битвы и операции».</div>
+            <div class="lesson-step">🗺️ Этап 2. Введение в карту (5 мин)</div>
+            <div class="lesson-text">Демонстрация интерактивной карты «Территория Памяти». Объяснение структуры: маркеры битв, таймлайн, поиск и фильтры, панель с тестом.</div>
+            <div class="lesson-step">⚔️ Этап 3. Изучение битв по регионам (15 мин)</div>
+            <div class="lesson-text">Учитель демонстрирует ключевые битвы, используя фильтр по региону. Учащиеся по очереди выбирают битву, открывают информацию и кратко пересказывают. Обсуждение значения каждой битвы.</div>
+            <div class="lesson-step">📅 Этап 4. Работа с таймлайном (5 мин)</div>
+            <div class="lesson-text">Переход к таймлайну. Учащиеся выстраивают хронологию событий, называют даты ключевых битв (Сталинградская, Курская, снятие блокады Ленинграда).</div>
+            <div class="lesson-step">✍️ Этап 5. Тестирование (8 мин)</div>
+            <div class="lesson-text">Учащиеся индивидуально проходят тест из 5 вопросов. После завершения — коллективная проверка и обсуждение правильных ответов.</div>
+            <div class="lesson-step">💬 Этап 6. Рефлексия (5 мин)</div>
+            <div class="lesson-text">Вопросы для обсуждения:<br>• Какая битва вас больше всего впечатлила и почему?<br>• Что нового вы узнали о Великой Отечественной войне?<br>• Как вы думаете, почему важно сохранять память о событиях войны?</div>
+            <div class="lesson-step">📝 Этап 7. Домашнее задание (5 мин)</div>
+            <div class="lesson-text">Используя карту, выбрать одну битву (не рассмотренную на уроке) и подготовить краткое сообщение (5–7 предложений) с указанием дат, итогов и значения.</div>
+        </div>
+    </div>
+
+    <button class="kuban-rear-btn" id="kubanRearBtn">🌾 Роль Кубани в тылу</button>
+
+    <div class="kuban-rear-panel" id="kubanRearPanel">
+        <div class="kuban-rear-header">
+            <span>🌾 Роль Кубани в тылу</span>
+            <button class="kuban-rear-close" id="kubanRearClose">×</button>
+        </div>
+        <div class="kuban-rear-content">
+            <div class="kuban-rear-section-title">🍞 Продовольственная безопасность</div>
+            <div class="kuban-rear-text">В начале войны на Кубани созрел хороший урожай. Газета «Правда» отмечала, что целые районы края убрали хлеб за 10 дней, вдвое сократив намеченные сроки. На уборке работало всё население, включая стариков, женщин и детей. Половина кубанского поля была убрана вручную с помощью привычных орудий труда — косы, серпа, граблей.</div>
+            <div class="kuban-rear-text">В 1941 году Краснодарский край сдал государству в счёт обязательных поставок более 1,5 миллиона тонн зерновых и масличных культур. Несмотря на трудности, удалось достичь высоких темпов уборки, а по завершении на хлебоприёмные пункты поступило хлеба почти в два раза больше, чем в 1940 году.</div>
+            <div class="kuban-rear-section-title">⚙️ Промышленность</div>
+            <div class="kuban-rear-text">С начала войны промышленные предприятия Кубани полностью или частично переводились на выпуск военной продукции. Например, завод «Октябрь» в Краснодаре освоил выпуск комплектующих деталей для снарядов «катюш», завод имени Седина начал производить узлы для танков, корпуса для бронебойных артиллерийских снарядов, миномётов, ручных гранат.</div>
+            <div class="kuban-rear-text">Некоторые предприятия выпускали миномёты, противотанковые ежи, бутылки с зажигательной смесью («коктейль Молотова») и другие виды военной продукции. В портах Кубани (Ейск, Ахтари, Темрюк) базировались корабли Азовской военной флотилии.</div>
+            <div class="kuban-rear-text">Перед оккупацией в августе 1942 года около 40 промышленных предприятий выводили из строя особыми командами рабочих и техников. Оборудование некоторых заводов эвакуировали в Сибирь. После освобождения Краснодара в феврале 1943 года началось восстановление предприятий.</div>
+            <div class="kuban-rear-section-title">⭐ Партизанское движение</div>
+            <div class="kuban-rear-text">Подготовка к партизанской борьбе началась осенью 1941 года, когда нависла угроза оккупации. В 1942 году были созданы Южный штаб партизанского движения (август) и краевой штаб (сентябрь).</div>
+            <div class="kuban-rear-text">Партизаны выполняли задачи по дезорганизации тыла противника: разрушали коммуникационные линии, склады, линии связи, проводили разведку, сообщали частям Красной Армии о расположении и продвижении войск врага. Среди известных операций — подрыв железной дороги в районе Северской в ночь на 10 октября 1942 года, который осуществили братья Евгений и Гений Игнатовы. Они посмертно получили звание Героев Советского Союза.</div>
+            <div class="kuban-rear-text">К концу 1942 года в партизанском движении на территории края сложилась определённая структура, включавшая несколько партизанских кустов.</div>
+            <div class="kuban-rear-section-title">🏗️ Восстановление хозяйства</div>
+            <div class="kuban-rear-text">После освобождения Кубани от фашистских захватчиков началось восстановление разрушенного хозяйства. Важную роль играли предприятия местной промышленности и кооперации, которые производили товары широкого потребления, а также обеспечивали сельское хозяйство необходимыми изделиями и оборудованием.</div>
+            <div class="kuban-rear-text">Особое внимание уделялось восстановлению посевов озимой пшеницы. В 1944 году планировалось довести посевные площади озимой пшеницы до 84 тысяч га, а в 1945 году — до 145 тысяч га.</div>
+            <div class="kuban-rear-section-title">🎭 Другие аспекты</div>
+            <div class="kuban-rear-text"><strong>Культурная жизнь.</strong> В начале войны происходила мобилизация учреждений образования и культуры для помощи фронту. Ансамбль песни и пляски кубанских казаков давал концерты в частях Северо-Кавказского военного округа.</div>
+            <div class="kuban-rear-text"><strong>Помощь фронту.</strong> Жители Кубани поддерживали связь с воинами-земляками, организовывали патриотическое движение по оказанию материальной помощи фронту. За первый месяц войны кубанцы перечислили на поддержку армии около 1 миллиона 111 тысяч рублей.</div>
+            <div class="kuban-rear-text"><strong>Нефтяная промышленность.</strong> Кубань была важным регионом для обеспечения армии энергетическими ресурсами, включая нефть. В 1941 году для обеспечения фронта топливом был создан специальный штаб при Наркомате нефтяной промышленности.</div>
+        </div>
+    </div>
+
+    <div id="videoModal" class="video-modal">
+        <div class="video-modal-content">
+            <button class="video-modal-close" id="closeVideoModal">&times;</button>
+            <iframe id="videoIframe" class="video-modal-iframe" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <script>
+        let speechEnabled = false;
+        let speechSynthesis = window.speechSynthesis;
+        let selectedVoice = null;
+        let availableVoices = [];
+        
+        function loadVoices() {
+            return new Promise((resolve) => {
+                if (speechSynthesis.getVoices().length) {
+                    availableVoices = speechSynthesis.getVoices();
+                    resolve(availableVoices);
+                } else {
+                    speechSynthesis.addEventListener('voiceschanged', () => {
+                        availableVoices = speechSynthesis.getVoices();
+                        resolve(availableVoices);
+                    });
+                }
+            });
+        }
+        
+        function populateVoiceSelect() {
+            const voiceSelect = document.getElementById('voiceSelect');
+            voiceSelect.innerHTML = '';
+            const russianVoices = availableVoices.filter(v => v.lang.startsWith('ru'));
+            const otherVoices = availableVoices.filter(v => !v.lang.startsWith('ru'));
+            const sortedVoices = [...russianVoices, ...otherVoices];
+            if (sortedVoices.length === 0) {
+                voiceSelect.innerHTML = '<option value="">Голоса не найдены</option>';
+                return;
+            }
+            sortedVoices.forEach(voice => {
+                const option = document.createElement('option');
+                option.value = voice.name;
+                option.textContent = `${voice.name} (${voice.lang}) ${voice.default ? '⭐' : ''}`;
+                if (voice.lang.startsWith('ru') && !selectedVoice) option.selected = true;
+                voiceSelect.appendChild(option);
+            });
+            if (selectedVoice) voiceSelect.value = selectedVoice.name;
+        }
+        
+        function getSelectedVoice() {
+            const voiceSelect = document.getElementById('voiceSelect');
+            return availableVoices.find(v => v.name === voiceSelect.value) || null;
+        }
+        
+        function speakText(text) {
+            if (!speechEnabled || !text) return;
+            let cleanText = text.replace(/[📅💔🏆⭐🌟🎥🖼️👥🏅⚔️🌾🔊⚫🔍🎤📋♿🌍📍🏛️📚🎓]/g, '').replace(/\s+/g, ' ').trim();
+            if (cleanText.length === 0) return;
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'ru-RU';
+            utterance.rate = 0.9;
+            utterance.pitch = 1;
+            const voice = getSelectedVoice();
+            if (voice) utterance.voice = voice;
+            speechSynthesis.cancel();
+            speechSynthesis.speak(utterance);
+        }
+        
+        function addSpeechHandlersToElement(element) {
+            if (!element) return;
+            const textElements = element.querySelectorAll('div, span, p, h1, h2, h3, li, label, .battle-title, .info-text, .badge, .timeline-date, .timeline-name, .quiz-question-text, .quiz-option label, .kuban-rear-text, .kuban-rear-section-title, .method-text, .method-section-title, .lesson-text, .lesson-step');
+            textElements.forEach(el => {
+                el.setAttribute('data-speak', 'true');
+                el.style.cursor = 'pointer';
+                el.removeEventListener('click', speechClickHandler);
+                el.addEventListener('click', speechClickHandler);
+            });
+        }
+        
+        function speechClickHandler(event) {
+            if (!speechEnabled) return;
+            event.stopPropagation();
+            let target = event.target;
+            let textToSpeak = target.tagName === 'LABEL' ? target.innerText : (target.innerText || target.textContent);
+            if (textToSpeak && textToSpeak.length > 500) textToSpeak = textToSpeak.substring(0, 500) + '...';
+            if (textToSpeak && textToSpeak.trim().length > 0) speakText(textToSpeak);
+        }
+        
+        function enableSpeech() {
+            speechEnabled = true;
+            document.body.classList.add('speech-enabled');
+            const voiceSelect = document.getElementById('voiceSelect');
+            voiceSelect.disabled = false;
+            loadVoices().then(() => {
+                populateVoiceSelect();
+                addSpeechHandlersToElement(document.body);
+                speakText('Озвучивание текста включено. Нажмите на любой текст, чтобы услышать его.');
+            });
+        }
+        
+        function disableSpeech() {
+            speechEnabled = false;
+            document.body.classList.remove('speech-enabled');
+            const voiceSelect = document.getElementById('voiceSelect');
+            voiceSelect.disabled = true;
+            voiceSelect.innerHTML = '<option value="">Сначала включите озвучивание</option>';
+            speechSynthesis.cancel();
+        }
+
+        var map = L.map('map').setView([52.0, 48.0], 4);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> & CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 18
+        }).addTo(map);
+
+        function getEmbedUrl(url) {
+            if (!url) return null;
+            let match = url.match(/rutube\.ru\/video\/([a-f0-9]+)/);
+            if (match) return `https://rutube.ru/embed/${match[1]}/`;
+            match = url.match(/vk\.com\/video-?\d+_(\d+)/);
+            if (match) return `https://vk.com/video_ext.php?oid=-${match[0].split('-')[1].split('_')[0]}&id=${match[1]}&hash=`;
+            match = url.match(/yandex\.ru\/video\/preview\/\d+/);
+            if (match) return url;
+            match = url.match(/tvzvezda\.ru\/video\/films-online\/[^\s]+/);
+            if (match) return url;
+            match = url.match(/vkvideo\.ru\/video-?\d+_(\d+)/);
+            if (match) return `https://vk.com/video_ext.php?oid=-${match[0].split('-')[1].split('_')[0]}&id=${match[1]}&hash=`;
+            return url;
+        }
+
+        function openVideo(url) {
+            const modal = document.getElementById('videoModal');
+            const iframe = document.getElementById('videoIframe');
+            const embedUrl = getEmbedUrl(url);
+            if (embedUrl && (embedUrl.includes('rutube') || embedUrl.includes('vk.com/video_ext') || embedUrl.includes('yandex.ru') || embedUrl.includes('tvzvezda.ru'))) {
+                iframe.src = embedUrl;
+                modal.classList.add('active');
+            } else {
+                window.open(url, '_blank');
+            }
+        }
+
+        document.getElementById('closeVideoModal').addEventListener('click', () => {
+            const modal = document.getElementById('videoModal');
+            const iframe = document.getElementById('videoIframe');
+            modal.classList.remove('active');
+            iframe.src = '';
+        });
+        document.getElementById('videoModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('videoModal')) document.getElementById('closeVideoModal').click();
+        });
+
+        function createPopupContent(battle) {
+            return `
+                <div style="min-width: 240px;">
+                    <div class="battle-title">🏅 ${battle.name}</div>
+                    <div class="info-text">${battle.shortInfo}</div>
+                    <div class="info-text"><strong>📅 Период:</strong> ${battle.dates}</div>
+                    <div class="info-text"><strong>💔 Жертвы:</strong> ${battle.casualties}</div>
+                    <div class="info-text"><strong>🏆 Итог:</strong> ${battle.result}</div>
+                    <div class="info-text"><strong>⭐ Участники:</strong> ${battle.heroes}</div>
+                    <div class="links">
+                        <a href="${battle.detailLink}" target="_blank" class="article-link">📖 Подробная статья</a>
+                        <a href="#" class="video-link" data-video-url="${battle.videoLink}">🎥 Видео</a>
+                        <a href="#" class="photo-link" data-photo-url="${battle.photoLink}">🖼️ Фото</a>
+                        <a href="${battle.participantsLink}" target="_blank" class="participants-link">👥 Участники</a>
+                        ${battle.memorialLink ? `<a href="${battle.memorialLink}" target="_blank" class="memorial-link">🏛️ Мемориалы</a>` : ''}
+                        ${battle.aeroclubLink ? `<a href="${battle.aeroclubLink}" target="_blank" class="aeroclub-link">✈️ Аэроклуб</a>` : ''}
+                    </div>
+                    <div class="badge">🌟 Вклад: ${battle.contribution}</div>
+                </div>
+            `;
+        }
+
+        const allBattlesData = [
+            { name: "Сталинградская битва", lat: 48.7080, lng: 44.5133, dates: "17 июля 1942 — 2 фев. 1943", sortDate: "1942", year: 1942, region: "russia", casualties: "~1.2 млн советских", result: "Окружение армии Паулюса", heroes: "В.И. Чуйков, А.И. Родимцев", contribution: "Коренной перелом войны", shortInfo: "Двойное окружение 6-й армии.", detailLink: "https://ru.wikipedia.org/wiki/Сталинградская_битва", videoLink: "https://rutube.ru/video/0e6cdbea2a7221467c8e034b364a8976/", photoLink: "https://www.google.com/search?q=сталинградская+битва+фото&tbm=isch", participantsLink: "https://web.archive.org/web/20151106160315/https://ru.wikipedia.org/wiki/Категория:Участники_Сталинградской_битвы" },
+            { name: "Курская битва", lat: 51.2683, lng: 36.2753, dates: "5 июля — 23 авг. 1943", sortDate: "1943", year: 1943, region: "russia", casualties: "~860 тыс. советских", result: "Разгром немецких танковых дивизий", heroes: "Н.Ф. Ватутин, К.К. Рокоссовский", contribution: "Крупнейшее танковое сражение", shortInfo: "Операция 'Цитадель' провалена.", detailLink: "https://ru.wikipedia.org/wiki/Курская_битва", videoLink: "https://rutube.ru/video/4cab54dd58b55785e5970ad72ed7b491/", photoLink: "https://www.google.com/search?q=курская+битва+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Курская+битва" },
+            { name: "Блокада Ленинграда", lat: 59.9311, lng: 30.3609, dates: "8 сент. 1941 — 27 янв. 1944", sortDate: "1941", year: 1941, region: "russia", casualties: "до 1,5 млн жителей", result: "Снятие блокады 27 января 1944", heroes: "Г.К. Жуков, Л.А. Говоров", contribution: "Символ несгибаемой воли", shortInfo: "872 дня осады.", detailLink: "https://ru.wikipedia.org/wiki/Блокада_Ленинграда", videoLink: "https://rutube.ru/video/aca9c5ea6010eaee0db7e5baf35ea7f2/", photoLink: "https://www.google.com/search?q=блокада+ленинграда+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Блокада%20Ленинграда" },
+            { name: "Оборона Киева (1941)", lat: 50.4501, lng: 30.5234, dates: "7 июля — 26 сент. 1941", sortDate: "1941", year: 1941, region: "ukraine", casualties: "~700 тыс.", result: "Город оставлен", heroes: "М.П. Кирпонос, А.И. Родимцев", contribution: "Задержка врага", shortInfo: "Киевский котёл.", detailLink: "https://ru.wikipedia.org/wiki/Киевская_стратегическая_оборонительная_операция", videoLink: "https://vk.com/video-217519742_456240576", photoLink: "https://www.google.com/search?q=оборона+киева+1941+фото&tbm=isch", participantsLink: "https://belta.by/society/view/ijun-41-go-vospominanija-ochevidtsev-i-uchastnikov-197615-2016/" },
+            { name: "Оборона Одессы", lat: 46.4825, lng: 30.7233, dates: "5 авг. — 16 окт. 1941", sortDate: "1941", year: 1941, region: "ukraine", casualties: "~41 тыс.", result: "Эвакуация войск", heroes: "Г.П. Софронов, И.Е. Петров", contribution: "73 дня обороны", shortInfo: "Героическая оборона.", detailLink: "https://ru.wikipedia.org/wiki/Оборона_Одессы_(1941)", videoLink: "https://vk.com/video-13984605_456249966", photoLink: "https://www.google.com/search?q=оборона+одессы+1941+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_Одесской_обороны_(1941)" },
+            { name: "Оборона Севастополя", lat: 44.6167, lng: 33.5256, dates: "30 окт. 1941 — 4 июля 1942", sortDate: "1941", year: 1941, region: "ukraine", casualties: "~200 тыс.", result: "250 дней обороны", heroes: "Ф.С. Октябрьский, И.Е. Петров", contribution: "Сковывание сил врага", shortInfo: "Героическая оборона.", detailLink: "https://ru.wikipedia.org/wiki/Оборона_Севастополя_(1941—1942)", videoLink: "https://vkvideo.ru/video-10832246_456243460", photoLink: "https://www.google.com/search?q=оборона+севастополя+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Оборона+Севастополя" },
+            { name: "Освобождение Донбасса", lat: 48.0159, lng: 37.8029, dates: "13 авг. — 22 сент. 1943", sortDate: "1943", year: 1943, region: "ukraine", casualties: "~273 тыс.", result: "Освобождение Донбасса", heroes: "Ф.И. Толбухин, Р.Я. Малиновский", contribution: "Восстановление промышленности", shortInfo: "Освобождены Донецк, Мариуполь.", detailLink: "https://ru.wikipedia.org/wiki/Донбасская_операция_(1943)", videoLink: "https://vk.com/video-304573_456240030", photoLink: "https://www.google.com/search?q=освобождение+донбасса+1943+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Освобождение+Донбасса" },
+            { name: "Днепровская битва", lat: 48.4668, lng: 35.0431, dates: "26 авг. — 23 дек. 1943", sortDate: "1943", year: 1943, region: "ukraine", casualties: "~1,5 млн", result: "Форсирование Днепра", heroes: "Н.Ф. Ватутин, А.В. Соломатин", contribution: "Массовый героизм", shortInfo: "Форсирование Днепра.", detailLink: "https://ru.wikipedia.org/wiki/Битва_за_Днепр", videoLink: "https://rutube.ru/video/95b7b61db7b35243cac43e6fe5685d0b/", photoLink: "https://www.google.com/search?q=форсирование+днепра+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Днепровская+битва" },
+            { name: "Приграничные бои в Беларуси (1941)", lat: 53.1333, lng: 26.0, dates: "22 июня — 9 июля 1941", sortDate: "1941", year: 1941, region: "belarus", casualties: "~420 тыс.", result: "Организованное отступление", heroes: "Д.Г. Павлов, И.В. Болдин", contribution: "Задержка врага", shortInfo: "Брестская крепость.", detailLink: "https://ru.wikipedia.org/wiki/Белостокско-Минское_сражение", videoLink: "https://rutube.ru/video/b85e26ac52f7987a9671e384c55e7e84/", photoLink: "https://www.google.com/search?q=приграничные+бои+беларусь+1941+фото&tbm=isch", participantsLink: "https://belta.by/society/view/ijun-41-go-vospominanija-ochevidtsev-i-uchastnikov-197615-2016/" },
+            { name: "Прибалтийская оборонительная операция (1941)", lat: 56.0, lng: 24.0, dates: "22 июня — 9 июля 1941", sortDate: "1941", year: 1941, region: "baltic", casualties: "~88 тыс.", result: "Отход войск", heroes: "Ф.И. Кузнецов, П.П. Собенников", contribution: "Срыв планов", shortInfo: "Оборона Таллина, Риги.", detailLink: "https://ru.wikipedia.org/wiki/Прибалтийская_стратегическая_оборонительная_операция", videoLink: "https://yandex.ru/video/preview/8357802017572105575", photoLink: "https://www.google.com/search?q=прибалтика+1941+война+фото&tbm=isch", participantsLink: "https://руни.рф/Категория:Участники_Прибалтийской_оборонительной_операции" },
+            { name: "Прибалтийская наступательная операция (1944)", lat: 56.5, lng: 24.0, dates: "14 сент. — 24 нояб. 1944", sortDate: "1944", year: 1944, region: "baltic", casualties: "~280 тыс.", result: "Освобождение Прибалтики", heroes: "И.Х. Баграмян, Л.А. Говоров", contribution: "Выход к границам", shortInfo: "Освобождены Вильнюс, Рига, Таллин.", detailLink: "https://ru.wikipedia.org/wiki/Прибалтийская_наступательная_операция_(1944)", videoLink: "https://tvzvezda.ru/video/films-online/2024261634-iCmoq.html/20215191315-mGVgC.html", photoLink: "https://www.google.com/search?q=освобождение+прибалтики+1944+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Прибалтийская+наступательная+операция" },
+            { name: "Бои за Крым (1941-1944)", lat: 45.0, lng: 34.0, dates: "сент. 1941 — май 1944", sortDate: "1941", year: 1941, region: "crimea", casualties: "сотни тысяч", result: "Освобождение Крыма", heroes: "Ф.И. Толбухин, А.И. Ерёменко", contribution: "Уничтожение 17-й армии", shortInfo: "Оборона Севастополя, освобождение.", detailLink: "https://ru.wikipedia.org/wiki/Крымская_операция_(1944)", videoLink: "https://tvzvezda.ru/video/films-online/201910141823-vKxAB.html", photoLink: "https://www.google.com/search?q=битва+за+крым+1944+фото&tbm=isch", participantsLink: "https://ok.ru/group/53997770309737/album/54381801963625" },
+            { name: "Ясско-Кишинёвская операция", lat: 47.0, lng: 28.0, dates: "20-29 авг. 1944", sortDate: "1944", year: 1944, region: "moldova", casualties: "~67 тыс. советских", result: "Разгром группы 'Южная Украина'", heroes: "Р.Я. Малиновский, Ф.И. Толбухин", contribution: "Освобождение Молдовы", shortInfo: "Освобождена за 9 дней.", detailLink: "https://ru.wikipedia.org/wiki/Ясско-Кишинёвская_операция", videoLink: "https://tvzvezda.ru/video/films-online/2024211457-NdPfz.html/20251027133-r6cfc.html", photoLink: "https://www.google.com/search?q=ясско-кишиневская+операция+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_Ясско-Кишинёвской_операции" },
+            { name: "📍 Сражения в Армавире", lat: 44.9947, lng: 41.1235, dates: "3-6 августа 1942 и январь 1943", sortDate: "1942", year: 1942, region: "kuban", casualties: "тысячи погибших", result: "Освобождён 23 января 1943", heroes: "18-я армия, партизаны", contribution: "Задержка немцев", shortInfo: "Жестокие уличные бои. В оккупации действовало подполье. Немецко-фашистские захватчики применяли душегубки для уничтожения мирного населения.", detailLink: "https://news-armavir.ru/2022/02/03/kak-armavir-perezhil-nemecko-fashistskuyu-okkupaciyu/", videoLink: "https://rutube.ru/video/c8345788df9e272a3dc3de0dd362e233/", photoLink: "https://www.google.com/search?q=армавир+война+1942+фото&tbm=isch", participantsLink: "https://vk.com/@krubibl-kak-osvobozhdali-armavirfotoletopis", memorialLink: "https://yandex.ru/maps/?display-text=Памятники%2C%20мемориалы&ll=41.247801%2C44.969382&mode=search&page=2&sctx=ZAAAAAgBEAAaKAoSCbIPsiyYkERAEW%2FYtiizf0ZAEhIJHVpkO99PxT8Ro5I6AU2EvT8iBgABAgMEBSgKOABA14cGSAFqAnJ1nQHNzMw9oAEAqAEAvQEiqKVmwgGRAb%2Fels%2FyBLiRr9nXAbbu%2F%2FSvAZjHupajA9fig8vwBdXJvYO7AbK2%2F56WBNPG4I4WiZye6K0Bh7vn9sIF7%2FuP6Tu3mt64pwX83qn3lgGP3ofR%2FAWyvMr8H%2Bif4O%2FTA6a4oPvKBqGaqpV3yr2g9o0EkPr5v7cGtamm%2FcMG2831rnu9gavkmwGbuvDdhwbJ8euzhQSCAhpjYXRlZ29yeV9pZDooMTM3MjM2ODc3Nzc5KYoCDDEzNzIzNjg3Nzc3OZICAJoCDGRlc2t0b3AtbWFwcw%3D%3D&sll=41.247801%2C44.969382&sspn=0.961304%2C0.405542&text=category_id%3A%28137236877779%29&z=11", aeroclubLink: "https://vk.com/wall-116272294_589" },
+            { name: "Оборона Брестской крепости", lat: 52.0825, lng: 23.6560, dates: "22 июня — 20 июля 1941", sortDate: "1941", year: 1941, region: "other", casualties: "около 2 тыс.", result: "Героическая оборона", heroes: "Майор Гаврилов, Кижеватов", contribution: "Символ стойкости", shortInfo: "Первые дни войны.", detailLink: "https://ru.wikipedia.org/wiki/Оборона_Брестской_крепости", videoLink: "https://rutube.ru/video/70c49207232562c7b2d11a08b7f669d0/", photoLink: "https://www.google.com/search?q=брестская+крепость+1941+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_обороны_Брестской_крепости" },
+            { name: "Смоленское сражение", lat: 54.7829, lng: 32.0453, dates: "10 июля — 10 сентября 1941", sortDate: "1941", year: 1941, region: "other", casualties: "~760 тыс.", result: "Срыв блицкрига", heroes: "Лукин, Рокоссовский", contribution: "Задержка наступления", shortInfo: "Первое танковое сражение.", detailLink: "https://ru.wikipedia.org/wiki/Смоленское_сражение_(1941)", videoLink: "https://vk.com/video-9150517_456246911", photoLink: "https://www.google.com/search?q=смоленское+сражение+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_Смоленского_сражения_(1941)" },
+            { name: "Битва за Москву", lat: 55.7558, lng: 37.6176, dates: "30 сент. 1941 — 20 апр. 1942", sortDate: "1941", year: 1941, region: "other", casualties: "~1.8 млн", result: "Поражение Вермахта", heroes: "Жуков, Панфилов", contribution: "Развеян миф о непобедимости", shortInfo: "Оборонительный этап.", detailLink: "https://ru.wikipedia.org/wiki/Битва_за_Москву", videoLink: "https://rutube.ru/video/89a87aba8b48896a088b2a078540e997/", photoLink: "https://www.google.com/search?q=битва+за+москву+фото&tbm=isch", participantsLink: "https://www.polkrf.ru/moskovskaya-bitva-istorii-geroev-front" },
+            { name: "Ржевская битва", lat: 56.2629, lng: 34.3291, dates: "8 янв. 1942 — 31 мар. 1943", sortDate: "1942", year: 1942, region: "other", casualties: "более 1.3 млн", result: "Ликвидация выступа", heroes: "Конев, Твардовский", contribution: "Скованы силы немцев", shortInfo: "Ржевская мясорубка", detailLink: "https://ru.wikipedia.org/wiki/Ржевская_битва", videoLink: "https://vk.com/video-19650704_456269476", photoLink: "https://www.google.com/search?q=ржев+1942+фото&tbm=isch", participantsLink: "https://web.archive.org/web/20240512030954/https://ru.wikipedia.org/wiki/Категория:Участники_Ржевской_битвы" },
+            { name: "Битва за Кавказ", lat: 45.0368, lng: 38.9764, dates: "25 июля 1942 — 9 окт. 1943", sortDate: "1942", year: 1942, region: "other", casualties: "~840 тыс.", result: "Разгром группы 'А'", heroes: "Военачальники: Р. Я. Малиновский, С. М. Будённый", contribution: "Сохранены нефтепромыслы", shortInfo: "Бои в горах и на Кубани", detailLink: "https://ru.wikipedia.org/wiki/Битва_за_Кавказ_(1942—1943)", videoLink: "https://rutube.ru/video/3b76b0bc52f1fca705969a2eb7fac6d6/", photoLink: "https://www.google.com/search?q=битва+за+кавказ+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_битвы_за_Кавказ" },
+            { name: "Операция «Багратион»", lat: 53.9023, lng: 27.5619, dates: "23 июня — 29 авг. 1944", sortDate: "1944", year: 1944, region: "other", casualties: "~770 тыс.", result: "Разгром группы 'Центр'", heroes: "Рокоссовский, Жуков", contribution: "Восстановлена граница", shortInfo: "Крупнейшая операция", detailLink: "https://ru.wikipedia.org/wiki/Операция_«Багратион»", videoLink: "https://rutube.ru/video/e913b33541eb70ff80890a118154ef99/", photoLink: "https://www.google.com/search?q=операция+багратион+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Операция+Багратион" },
+            { name: "Висло-Одерская операция", lat: 52.2297, lng: 21.0122, dates: "12 янв. — 3 фев. 1945", sortDate: "1945", year: 1945, region: "other", casualties: "~194 тыс.", result: "Освобождена Польша", heroes: "Конев, Жуков", contribution: "Стремительное наступление", shortInfo: "25 км/сутки", detailLink: "https://ru.wikipedia.org/wiki/Висло-Одерская_операция", videoLink: "https://vk.com/video-58964738_456239899", photoLink: "https://www.google.com/search?q=висло+одерская+операция+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_Висло-Одерской_операции" },
+            { name: "Штурм Берлина", lat: 52.5200, lng: 13.4050, dates: "16 апр. — 2 мая 1945", sortDate: "1945", year: 1945, region: "other", casualties: "~361 тыс.", result: "Капитуляция Германии", heroes: "Жуков, Егоров, Кантария", contribution: "Финал войны", shortInfo: "Штурм рейхстага", detailLink: "https://ru.wikipedia.org/wiki/Берлинская_наступательная_операция", videoLink: "https://rutube.ru/video/a5536e85f4af7c19b34a074e4999ef40/", photoLink: "https://www.google.com/search?q=штурм+берлина+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Штурм+Берлина" },
+            { name: "Операция «Эдельвейс»", lat: 43.2386, lng: 42.7207, dates: "июль-сент. 1942", sortDate: "1942", year: 1942, region: "kuban", casualties: "тысячи", result: "Немцы не прорвались", heroes: "46-я армия, НКВД", contribution: "Провал захвата нефти", shortInfo: "Бои на высоте 4000+ м", detailLink: "https://ru.wikipedia.org/wiki/Операция_«Эдельвейс»", videoLink: "https://rutube.ru/video/7a8bcff782073aca5a6ab904c3e586ba/", photoLink: "https://www.google.com/search?q=эдельвейс+операция+кавказ+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Операция+Эдельвейс" },
+            { name: "Туапсинская оборонительная операция", lat: 44.0928, lng: 39.0732, dates: "25 сент. — 20 дек. 1942", sortDate: "1942", year: 1942, region: "kuban", casualties: "~110 тыс.", result: "Туапсе не сдан", heroes: "Черевиченко", contribution: "Спасён черноморский флот", shortInfo: "Бои в предгорьях", detailLink: "https://ru.wikipedia.org/wiki/Туапсинская_оборонительная_операция", videoLink: "https://rutube.ru/video/de087686d3e5869a2f693b80f75cec47/", photoLink: "https://www.google.com/search?q=туапсинская+оборона+1942+фото&tbm=isch", participantsLink: "https://tuapsepobeda.ru/category/герои-советского-союза/" },
+            { name: "Малая земля (Мысхако)", lat: 44.6700, lng: 37.7700, dates: "4 фев. — 16 сент. 1943", sortDate: "1943", year: 1943, region: "kuban", casualties: "~20 тыс.", result: "Плацдарм 225 дней", heroes: "Цезарь Куников", contribution: "Отвлечение сил", shortInfo: "Десант майора Куникова", detailLink: "https://ria.ru/20101001/281203916.html", videoLink: "https://rutube.ru/video/b163950d93eec47efd802146ff8d4eda/", photoLink: "https://www.google.com/search?q=малая+земля+мысхако+фото&tbm=isch", participantsLink: "https://vk.com/@ntbtpu-malaya-zemlya-geroi-bez-retushi" },
+            { name: "«Голубая линия»", lat: 45.2300, lng: 37.5000, dates: "февр.-сент. 1943", sortDate: "1943", year: 1943, region: "kuban", casualties: "десятки тысяч", result: "Прорвана в сентябре", heroes: "Инженерные войска", contribution: "Сковывала силы 7 месяцев", shortInfo: "Минные поля, доты", detailLink: "https://ru.wikipedia.org/wiki/Голубая_линия", videoLink: "https://rutube.ru/video/9a66c8321911493c739c77f6f7e96e2c/", photoLink: "https://www.google.com/search?q=голубая+линия+таманский+полуостров+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Голубая+линия" },
+            { name: "Освобождение Новороссийска", lat: 44.7234, lng: 37.7684, dates: "16 сент. 1943", sortDate: "1943", year: 1943, region: "kuban", casualties: "десятки тысяч", result: "Освобождение Новороссийска", heroes: "56-я армия, Гречко", contribution: "Освобождение порта", shortInfo: "Прорыв «Голубой линии»", detailLink: "https://ru.wikipedia.org/wiki/Новороссийско-Таманская_операция", videoLink: "https://rutube.ru/video/3354f611278a00f22e06f96b61a0deed/", photoLink: "https://www.google.com/search?q=освобождение+новороссийска+1943+фото&tbm=isch", participantsLink: "https://www.moypolk.ru/search/soldiers?s=Освобождение+Новороссийска" },
+            { name: "Наступление на Краснодар (1942)", lat: 45.0355, lng: 38.9750, dates: "август 1942", sortDate: "1942", year: 1942, region: "kuban", casualties: "тяжелые потери", result: "Город оккупирован", heroes: "56-я армия, Гречко", contribution: "Задержка продвижения", shortInfo: "Бои за Краснодар", detailLink: "https://ru.ruwiki.ru/wiki/Оборона_Краснодара_(1942)", videoLink: "https://rutube.ru/video/2f3694a7eb6cbb058491a7b6d2a9f7ba/", photoLink: "https://www.google.com/search?q=Краснодар+1942+война+фото&tbm=isch", participantsLink: "https://vk.com/wall-33380866_5225" },
+            { name: "Взятие Майкопа", lat: 44.6098, lng: 40.1007, dates: "9-10 авг. 1942", sortDate: "1942", year: 1942, region: "kuban", casualties: "~2000 убитыми", result: "Нефть уничтожена", heroes: "12-я Кубанская дивизия", contribution: "Нефть не досталась врагу", shortInfo: "Немцы рвались к нефти", detailLink: "https://sovetskaya-adygeya.ru/2025/08/09/boevaya-istoriya-majkopa-devyatogo-avgusta-1942-goda-nachalas-okkupaciya-adygei-nemecko-fashistskimi-zahvatchikami/", videoLink: "https://vk.com/video-10893354_456239511", photoLink: "https://www.google.com/search?q=майкоп+1942+оккупация+фото&tbm=isch", participantsLink: "https://adigea.aif.ru/society/archive/voennyy_fotoarhiv_maykop_v_velikuyu_otechestvennuyu" },
+            { name: "Краснодарская наступательная операция", lat: 45.0355, lng: 38.9750, dates: "9 фев. — 24 мая 1943", sortDate: "1943", year: 1943, region: "kuban", casualties: "~66 тыс.", result: "Освобождение Кубани", heroes: "Масленников", contribution: "Ликвидация плацдарма", shortInfo: "Завершающий этап", detailLink: "https://ru.wikipedia.org/wiki/Краснодарская_наступательная_операция", videoLink: "https://vk.com/video-198934952_456239077", photoLink: "https://www.google.com/search?q=освобождение+краснодара+1943+фото&tbm=isch", participantsLink: "https://ru.wikipedia.org/wiki/Категория:Участники_Краснодарской_наступательной_операции" },
+            { name: "Оборона Краснодара — подвиг у ст. Пашковской", lat: 45.0450, lng: 38.9600, dates: "август 1942", sortDate: "1942", year: 1942, region: "kuban", casualties: "сотни артиллеристов", result: "Город оставлен", heroes: "30-я дивизия", contribution: "Задержка наступления", shortInfo: "Артиллеристы подбили десятки танков", detailLink: "https://muzei-vasyurinskaya.ru/articles/istorii/oborona-pashkovskoy-perepravy/", videoLink: "https://rutube.ru/video/66ec8a820240635244360f6f7dcf277b/", photoLink: "https://www.google.com/search?q=пашковская+переправа+1942+фото&tbm=isch", participantsLink: "https://vk.com/wall-148607192_23452" }
+        ];
+
+        const allBattles = [...allBattlesData];
+        allBattles.sort((a, b) => (a.sortDate || "9999").localeCompare(b.sortDate || "9999"));
+
+        const beigeGreenIcon = L.divIcon({ className: 'custom-div-icon', html: '⚔️', iconSize: [32, 32], popupAnchor: [0, -14] });
+        const specialIcon = L.divIcon({ className: 'custom-div-icon', html: '🏅', iconSize: [34, 34], popupAnchor: [0, -15] });
+        const locationIcon = L.divIcon({ className: 'location-marker', html: '📍', iconSize: [36, 36], popupAnchor: [0, -18] });
+
+        let markers = [];
+        allBattles.forEach((battle) => {
+            let icon;
+            if (battle.name.includes("📍")) icon = locationIcon;
+            else if (battle.name.includes("Сталинград") || battle.name.includes("Курская") || battle.name.includes("Москву") || battle.name.includes("Берлин") || battle.name.includes("Эдельвейс") || battle.name.includes("Малая земля")) icon = specialIcon;
+            else icon = beigeGreenIcon;
+            let marker = L.marker([battle.lat, battle.lng], { icon: icon });
+            marker.bindPopup(createPopupContent(battle), { className: 'custom-popup', maxWidth: 380, minWidth: 260 });
+            marker.addTo(map);
+            markers.push({ marker, battle });
+        });
+
+        let currentFilteredBattles = [...allBattles];
+        
+        function updateFilters() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            const yearValue = document.getElementById('yearFilter').value;
+            const regionValue = document.getElementById('regionFilter').value;
+            currentFilteredBattles = allBattles.filter(battle => {
+                if (searchTerm && !battle.name.toLowerCase().includes(searchTerm)) return false;
+                if (yearValue !== 'all' && battle.year != yearValue) return false;
+                if (regionValue !== 'all' && battle.region !== regionValue) return false;
+                return true;
+            });
+            markers.forEach(item => {
+                const isVisible = currentFilteredBattles.some(b => b.name === item.battle.name);
+                if (isVisible) item.marker.addTo(map);
+                else map.removeLayer(item.marker);
+            });
+            updateTimeline();
+            document.getElementById('filterResults').textContent = `Показано: ${currentFilteredBattles.length} из ${allBattles.length} событий`;
+        }
+        
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('yearFilter').value = 'all';
+            document.getElementById('regionFilter').value = 'all';
+            updateFilters();
+            if (speechEnabled) speakText('Фильтры сброшены');
+        }
+        
+        function updateTimeline() {
+            const timelineContainer = document.getElementById('timeline-items');
+            timelineContainer.innerHTML = '';
+            currentFilteredBattles.forEach((battle) => {
+                const item = document.createElement('div');
+                item.className = 'timeline-item';
+                let displayDate = battle.dates.split(' — ')[0];
+                item.innerHTML = `<div class="timeline-date">📅 ${displayDate}</div><div class="timeline-name">${battle.name}</div>`;
+                const markerItem = markers.find(m => m.battle.name === battle.name);
+                item.addEventListener('click', () => {
+                    if (markerItem) {
+                        map.setView([battle.lat, battle.lng], 8);
+                        markerItem.marker.openPopup();
+                    }
+                });
+                timelineContainer.appendChild(item);
+            });
+            if (speechEnabled) addSpeechHandlersToElement(timelineContainer);
+        }
+
+        document.getElementById('applyFiltersBtn').addEventListener('click', updateFilters);
+        document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+        document.getElementById('searchInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') updateFilters(); });
+        updateFilters();
+
+        map.on('popupopen', function(e) {
+            const popupNode = e.popup.getElement();
+            if (!popupNode) return;
+            if (speechEnabled) addSpeechHandlersToElement(popupNode);
+            popupNode.querySelectorAll('.video-link').forEach(link => {
+                link.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    const videoUrl = link.getAttribute('data-video-url');
+                    if (videoUrl) openVideo(videoUrl);
+                });
+            });
+            popupNode.querySelectorAll('.photo-link').forEach(link => {
+                link.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    const photoUrl = link.getAttribute('data-photo-url');
+                    window.open(photoUrl, '_blank');
+                });
+            });
+        });
+
+        const markerGroup = markers.map(m => m.marker);
+        map.fitBounds(L.featureGroup(markerGroup).getBounds().pad(0.15));
+
+        const quizContainer = document.getElementById('quiz-container');
+        const quizToggleBtn = document.getElementById('quizToggleBtn');
+        quizToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            quizContainer.classList.toggle('collapsed');
+            quizToggleBtn.textContent = quizContainer.classList.contains('collapsed') ? '+' : '−';
+        });
+        
+        const quizQuestions = [
+            { text: "Какое сражение стало началом коренного перелома?", options: ["Битва за Москву", "Сталинградская битва", "Курская битва", "Форсирование Днепра"], correct: 1 },
+            { text: "Сколько дней длилась блокада Ленинграда?", options: ["672 дня", "872 дня", "1072 дня", "1272 дня"], correct: 1 },
+            { text: "В каком году была проведена Ясско-Кишинёвская операция?", options: ["1943", "1944", "1945", "1942"], correct: 1 },
+            { text: "Кто командовал десантом на Малую землю?", options: ["Г.К. Жуков", "К.К. Рокоссовский", "Цезарь Куников", "И.С. Конев"], correct: 2 },
+            { text: "Как называлась операция по освобождению Белоруссии?", options: ["Уран", "Цитадель", "Багратион", "Эдельвейс"], correct: 2 }
+        ];
+        let userAnswers = new Array(quizQuestions.length).fill(null);
+        
+        function renderQuiz() {
+            const container = document.getElementById('quiz-questions');
+            container.innerHTML = '';
+            quizQuestions.forEach((q, idx) => {
+                const div = document.createElement('div');
+                div.className = 'quiz-question';
+                div.innerHTML = `<div class="quiz-question-text">${idx+1}. ${q.text}</div>` +
+                    q.options.map((opt, optIdx) => `<div class="quiz-option" data-q="${idx}" data-opt="${optIdx}"><input type="radio" name="q${idx}" value="${optIdx}" id="q${idx}_${optIdx}" ${userAnswers[idx]===optIdx ? 'checked' : ''}><label for="q${idx}_${optIdx}">${opt}</label></div>`).join('');
+                container.appendChild(div);
+            });
+            if (speechEnabled) addSpeechHandlersToElement(container);
+            document.querySelectorAll('.quiz-option').forEach(opt => {
+                const radio = opt.querySelector('input');
+                if (radio) radio.addEventListener('change', () => { userAnswers[parseInt(opt.dataset.q)] = parseInt(opt.dataset.opt); });
+                opt.addEventListener('click', (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        const radio = opt.querySelector('input');
+                        if (radio) { radio.checked = true; userAnswers[parseInt(opt.dataset.q)] = parseInt(opt.dataset.opt); }
+                    }
+                });
+            });
+        }
+        
+        function checkAnswers() {
+            let correct = quizQuestions.filter((q,i) => userAnswers[i] === q.correct).length;
+            const resultDiv = document.getElementById('quiz-result');
+            let praise = correct === 5 ? "🎉 Отлично! Вы знаток истории!" : correct === 4 ? "👍 Очень хорошо!" : correct === 3 ? "📚 Неплохо!" : "📖 Стоит повторить материал.";
+            resultDiv.innerHTML = `<strong>Результат: ${correct} из ${quizQuestions.length}</strong><br>${praise}`;
+            resultDiv.classList.add('show');
+            document.getElementById('quiz-restart').style.display = 'block';
+            document.getElementById('quiz-submit').disabled = true;
+            if (speechEnabled) speakText(`Результат теста: ${correct} правильных ответов из ${quizQuestions.length}. ${praise}`);
+        }
+        
+        function restartQuiz() { 
+            userAnswers.fill(null); 
+            renderQuiz(); 
+            document.getElementById('quiz-result').classList.remove('show'); 
+            document.getElementById('quiz-restart').style.display = 'none'; 
+            document.getElementById('quiz-submit').disabled = false; 
+        }
+        
+        renderQuiz();
+        document.getElementById('quiz-submit').addEventListener('click', checkAnswers);
+        document.getElementById('quiz-restart').addEventListener('click', restartQuiz);
+
+        document.getElementById('familyHistoryBtn').addEventListener('click', () => { window.open('https://1418museum.ru/add-hero/', '_blank'); });
+        
+        const accessibilityPanel = document.getElementById('accessibilityPanel');
+        const accessibilityBtn = document.getElementById('accessibilityBtn');
+        const accessibilityClose = document.getElementById('accessibilityClose');
+        accessibilityBtn.addEventListener('click', () => { accessibilityPanel.classList.add('active'); if (speechEnabled) addSpeechHandlersToElement(accessibilityPanel); });
+        accessibilityClose.addEventListener('click', () => { accessibilityPanel.classList.remove('active'); });
+        
+        const methodPanel = document.getElementById('methodPanel');
+        const methodBtn = document.getElementById('methodBtn');
+        const methodClose = document.getElementById('methodClose');
+        methodBtn.addEventListener('click', () => { methodPanel.classList.add('active'); if (speechEnabled) addSpeechHandlersToElement(methodPanel); });
+        methodClose.addEventListener('click', () => { methodPanel.classList.remove('active'); });
+        
+        const lessonPanel = document.getElementById('lessonPanel');
+        const lessonBtn = document.getElementById('lessonBtn');
+        const lessonClose = document.getElementById('lessonClose');
+        lessonBtn.addEventListener('click', () => { lessonPanel.classList.add('active'); if (speechEnabled) addSpeechHandlersToElement(lessonPanel); });
+        lessonClose.addEventListener('click', () => { lessonPanel.classList.remove('active'); });
+        
+        const kubanRearBtn = document.getElementById('kubanRearBtn');
+        const kubanRearPanel = document.getElementById('kubanRearPanel');
+        const kubanRearClose = document.getElementById('kubanRearClose');
+        kubanRearBtn.addEventListener('click', () => { kubanRearPanel.classList.add('active'); if (speechEnabled) speakText('Открыта информация о роли Кубани в тылу'); });
+        kubanRearClose.addEventListener('click', () => { kubanRearPanel.classList.remove('active'); if (speechEnabled) speakText('Информация о роли Кубани в тылу закрыта'); });
+        
+        const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                if (mutation.attributeName === 'class' && kubanRearPanel.classList.contains('active') && speechEnabled) addSpeechHandlersToElement(kubanRearPanel);
+                if (mutation.attributeName === 'class' && methodPanel.classList.contains('active') && speechEnabled) addSpeechHandlersToElement(methodPanel);
+                if (mutation.attributeName === 'class' && lessonPanel.classList.contains('active') && speechEnabled) addSpeechHandlersToElement(lessonPanel);
+                if (mutation.attributeName === 'class' && accessibilityPanel.classList.contains('active') && speechEnabled) addSpeechHandlersToElement(accessibilityPanel);
+            });
+        });
+        observer.observe(kubanRearPanel, { attributes: true });
+        observer.observe(methodPanel, { attributes: true });
+        observer.observe(lessonPanel, { attributes: true });
+        observer.observe(accessibilityPanel, { attributes: true });
+
+        const toggleSpeech = document.getElementById('toggleSpeech');
+        toggleSpeech.addEventListener('click', () => {
+            if (speechEnabled) { disableSpeech(); toggleSpeech.textContent = 'Включить'; toggleSpeech.classList.remove('active'); }
+            else { enableSpeech(); toggleSpeech.textContent = 'Выключить'; toggleSpeech.classList.add('active'); }
+        });
+        
+        const voiceSelect = document.getElementById('voiceSelect');
+        voiceSelect.addEventListener('change', () => { if (speechEnabled) speakText(`Голос изменён`); });
+        
+        const toggleContrast = document.getElementById('toggleContrast');
+        toggleContrast.addEventListener('click', () => {
+            document.body.classList.toggle('high-contrast');
+            const isActive = document.body.classList.contains('high-contrast');
+            toggleContrast.textContent = isActive ? 'Выключить' : 'Включить';
+            toggleContrast.classList.toggle('active', isActive);
+            if (speechEnabled) speakText(isActive ? 'Режим высокого контраста включен' : 'Режим высокого контраста выключен');
+        });
+        
+        const toggleLargeFont = document.getElementById('toggleLargeFont');
+        toggleLargeFont.addEventListener('click', () => {
+            document.body.classList.toggle('large-font');
+            const isActive = document.body.classList.contains('large-font');
+            toggleLargeFont.textContent = isActive ? 'Выключить' : 'Включить';
+            toggleLargeFont.classList.toggle('active', isActive);
+            if (speechEnabled) speakText(isActive ? 'Крупный шрифт включен' : 'Крупный шрифт выключен');
+        });
+        
+        document.addEventListener('click', (e) => {
+            if (!accessibilityPanel.contains(e.target) && e.target !== accessibilityBtn) accessibilityPanel.classList.remove('active');
+            if (!methodPanel.contains(e.target) && e.target !== methodBtn) methodPanel.classList.remove('active');
+            if (!lessonPanel.contains(e.target) && e.target !== lessonBtn) lessonPanel.classList.remove('active');
+        });
+        
+        console.log(`Карта загружена. Добавлено ${allBattles.length} событий. Кнопка "Аэроклуб" добавлена на слайд Армавира.`);
+    </script>
+</body>
+</html>
